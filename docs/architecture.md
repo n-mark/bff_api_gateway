@@ -34,8 +34,6 @@
 
 ### 1. Регистрация и логин
 
-![Registration & login](diagrams/seq-1.png)
-
 ```mermaid
 sequenceDiagram
     autonumber
@@ -63,8 +61,6 @@ sequenceDiagram
 ```
 
 ### 2. Защищённый доступ к профилю через ForwardAuth
-
-![ForwardAuth flow](diagrams/seq-2.png)
 
 ```mermaid
 sequenceDiagram
@@ -103,8 +99,6 @@ sequenceDiagram
 
 ### 3. Обновление профиля (upsert)
 
-![Update profile](diagrams/seq-3.png)
-
 ```mermaid
 sequenceDiagram
     autonumber
@@ -125,8 +119,6 @@ sequenceDiagram
 ```
 
 ### 4. Изоляция между пользователями
-
-![Isolation](diagrams/seq-4.png)
 
 ```mermaid
 sequenceDiagram
