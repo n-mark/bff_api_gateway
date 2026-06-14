@@ -1,0 +1,39 @@
+global:
+  namespace: arch-hw
+  host: arch.homework
+
+image:
+  auth:
+    repository: mblkuta/auth-service
+    tag: latest
+    pullPolicy: Always
+  profile:
+    repository: mblkuta/profile-service
+    tag: latest
+    pullPolicy: Always
+
+postgres:
+  image: postgres:16-alpine
+  user: postgres
+  password: password
+  defaultDB: usersdb
+  profileDB: profiledb
+  storage: 1Gi
+
+auth:
+  replicas: 1
+  port: 8000
+  jwtSecret: "changeme_super_secret_jwt_key_please_rotate"
+  resources:
+    requests: { cpu: "50m", memory: "64Mi" }
+    limits:   { cpu: "200m", memory: "128Mi" }
+
+profile:
+  replicas: 1
+  port: 8080
+  resources:
+    requests: { cpu: "50m", memory: "64Mi" }
+    limits:   { cpu: "200m", memory: "128Mi" }
+
+traefik:
+  entryPoint: web

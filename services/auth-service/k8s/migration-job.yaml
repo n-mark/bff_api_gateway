@@ -1,0 +1,57 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: user-service-migration
+  namespace: otus
+spec:
+  # Automatically clean up finished jobs after 120 s
+  ttlSecondsAfterFinished: 120
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          # psql is bundled in the official postgres image
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              psql "$DSN" <<'SQL'
+              CREATE TABLE IF NOT EXISTS users (
+                id         SERIAL PRIMARY KEY,
+                username   VARCHAR(255) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL DEFAULT '',
+                email      VARCHAR(255) NOT NULL DEFAULT '',
+                phone      VARCHAR(50)  NOT NULL DEFAULT ''
+              );
+              SQL
+          env:
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: user-service-config
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: user-service-config
+                  key: DB_PORT
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: user-service-config
+                  key: DB_NAME
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-secret
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-secret
+                  key: DB_PASSWORD
+            - name: DSN
+              value: "postgresql://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)?sslmode=disable"

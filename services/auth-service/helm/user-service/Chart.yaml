@@ -1,0 +1,12 @@
+apiVersion: v2
+name: user-service
+description: A simple RESTful CRUD user service
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+
+dependencies:
+  - name: postgresql
+    repository: https://charts.bitnami.com/bitnami
+    version: "18.x.x"
+    condition: postgresql.enabled

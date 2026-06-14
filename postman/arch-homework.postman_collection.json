@@ -1,0 +1,452 @@
+{
+  "info": {
+    "name": "arch-homework: auth + profile",
+    "_postman_id": "9b1f9a3a-0a3c-4e4e-bf2e-arch-homework-0001",
+    "description": "End-to-end scenario for the BFF/API-gateway homework.\n\nScenario:\n1. Register user1.\n2. Verify /profile is not accessible without login (GET and PUT -> 401).\n3. Login user1.\n4. Update user1 profile (PUT /profile).\n5. Verify profile changed (GET /profile reflects updated values).\n6. Register user2.\n7. Login user2.\n8. Verify user2 cannot read user1 profile (GET /profile under user2 returns either 404 or user2's own profile, NEVER user1's data).\n9. Verify user2 cannot modify user1 profile (PUT /profile under user2 updates user2, user1 stays untouched).\n\nAll dynamic data is randomly generated using pm.variables.replaceIn + faker variables.\nBase URL is taken from environment variable {{baseUrl}} (default http://arch.homework).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://arch.homework" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Generate random credentials for user1 / user2 only once per collection run.",
+          "if (!pm.collectionVariables.get('u1_username')) {",
+          "  const rand = () => pm.variables.replaceIn('{{$randomUserName}}').toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random()*100000);",
+          "  pm.collectionVariables.set('u1_username', rand());",
+          "  pm.collectionVariables.set('u1_password', pm.variables.replaceIn('{{$randomPassword}}') + 'A1!');",
+          "  pm.collectionVariables.set('u1_email',    pm.variables.replaceIn('{{$randomEmail}}'));",
+          "  pm.collectionVariables.set('u1_phone',    pm.variables.replaceIn('{{$randomPhoneNumber}}'));",
+          "  pm.collectionVariables.set('u1_name',     pm.variables.replaceIn('{{$randomFirstName}}'));",
+          "  pm.collectionVariables.set('u1_surname',  pm.variables.replaceIn('{{$randomLastName}}'));",
+          "  pm.collectionVariables.set('u1_city',     pm.variables.replaceIn('{{$randomCity}}'));",
+          "  pm.collectionVariables.set('u1_bio',      'bio-' + pm.variables.replaceIn('{{$randomLoremSentence}}'));",
+          "",
+          "  pm.collectionVariables.set('u2_username', rand());",
+          "  pm.collectionVariables.set('u2_password', pm.variables.replaceIn('{{$randomPassword}}') + 'B2!');",
+          "  pm.collectionVariables.set('u2_email',    pm.variables.replaceIn('{{$randomEmail}}'));",
+          "  pm.collectionVariables.set('u2_phone',    pm.variables.replaceIn('{{$randomPhoneNumber}}'));",
+          "  pm.collectionVariables.set('u2_name',     pm.variables.replaceIn('{{$randomFirstName}}'));",
+          "  pm.collectionVariables.set('u2_surname',  pm.variables.replaceIn('{{$randomLastName}}'));",
+          "  pm.collectionVariables.set('u2_city',     pm.variables.replaceIn('{{$randomCity}}'));",
+          "  pm.collectionVariables.set('u2_bio',      'bio-' + pm.variables.replaceIn('{{$randomLoremSentence}}'));",
+          "",
+          "  console.log('Generated user1:', pm.collectionVariables.get('u1_username'));",
+          "  console.log('Generated user2:', pm.collectionVariables.get('u2_username'));",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Pretty-print request/response details for newman CLI runs.",
+          "try {",
+          "  const req = pm.request;",
+          "  const res = pm.response;",
+          "  const body = req.body && req.body.raw ? req.body.raw : '';",
+          "  console.log('\\n----- REQUEST -----');",
+          "  console.log(req.method + ' ' + req.url.toString());",
+          "  req.headers.each(h => { if (!h.disabled) console.log(h.key + ': ' + h.value); });",
+          "  if (body) console.log('body: ' + body);",
+          "  console.log('----- RESPONSE -----');",
+          "  console.log('status: ' + res.code + ' ' + res.status);",
+          "  console.log('body: ' + res.text());",
+          "  console.log('-------------------\\n');",
+          "} catch (e) { /* ignore logging errors */ }"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register user1",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/register", "host": ["{{baseUrl}}"], "path": ["register"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{u1_username}}\",\n  \"password\": \"{{u1_password}}\",\n  \"email\":    \"{{u1_email}}\",\n  \"phone\":    \"{{u1_phone}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 201 Created', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test('returned id and username', () => {",
+              "  pm.expect(j).to.have.property('id');",
+              "  pm.expect(j.username).to.eql(pm.collectionVariables.get('u1_username'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "2a. GET /profile without token -> 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GET /profile without auth returns 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "2b. PUT /profile without token -> 401",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] },
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"hacker\"\n}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('PUT /profile without auth returns 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "3. Login user1",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{u1_username}}\",\n  \"password\": \"{{u1_password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('token issued', () => pm.expect(j.token).to.be.a('string').and.not.empty);",
+              "pm.collectionVariables.set('u1_token', j.token);"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "4. PUT /profile (user1) updates profile",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{u1_token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\":          \"{{u1_name}}\",\n  \"surname\":       \"{{u1_surname}}\",\n  \"date_of_birth\": \"1990-01-01T00:00:00Z\",\n  \"gender\":        \"MALE\",\n  \"interests\":     \"k8s,go\",\n  \"city\":          \"{{u1_city}}\",\n  \"bio\":           \"{{u1_bio}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('profile reflects sent fields', () => {",
+              "  pm.expect(j.name).to.eql(pm.collectionVariables.get('u1_name'));",
+              "  pm.expect(j.surname).to.eql(pm.collectionVariables.get('u1_surname'));",
+              "  pm.expect(j.city).to.eql(pm.collectionVariables.get('u1_city'));",
+              "  pm.expect(j.bio).to.eql(pm.collectionVariables.get('u1_bio'));",
+              "});",
+              "if (j.profile_id) pm.collectionVariables.set('u1_profile_id', j.profile_id);"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "5. GET /profile (user1) -> changes are persisted",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{u1_token}}" }],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('profile matches what was set', () => {",
+              "  pm.expect(j.name).to.eql(pm.collectionVariables.get('u1_name'));",
+              "  pm.expect(j.surname).to.eql(pm.collectionVariables.get('u1_surname'));",
+              "  pm.expect(j.city).to.eql(pm.collectionVariables.get('u1_city'));",
+              "  pm.expect(j.bio).to.eql(pm.collectionVariables.get('u1_bio'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "6. (Logout) drop user1 token client-side",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The service is stateless JWT (no server-side session) — 'logout' means the client",
+              "// discards the token. We simulate it and verify that without a token /profile is 401.",
+              "pm.collectionVariables.unset('u1_token');",
+              "pm.test('user1 token discarded', () => pm.expect(pm.collectionVariables.get('u1_token')).to.be.undefined);"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "6a. After logout: GET /profile without token -> 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('after logout /profile returns 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "7. Register user2",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/register", "host": ["{{baseUrl}}"], "path": ["register"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{u2_username}}\",\n  \"password\": \"{{u2_password}}\",\n  \"email\":    \"{{u2_email}}\",\n  \"phone\":    \"{{u2_phone}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 201 Created', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test('returned username matches user2', () => pm.expect(j.username).to.eql(pm.collectionVariables.get('u2_username')));"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "8. Login user2",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{u2_username}}\",\n  \"password\": \"{{u2_password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('token issued', () => pm.expect(j.token).to.be.a('string').and.not.empty);",
+              "pm.collectionVariables.set('u2_token', j.token);"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "9a. user2 GET /profile cannot see user1 data",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{u2_token}}" }],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// user2 has not created a profile yet, so the service should return 404",
+              "// OR (if implementation auto-creates) some object that does NOT contain user1's fields.",
+              "pm.test('response is 404 or 200 (own profile), never user1 data', () => {",
+              "  pm.expect([200, 404]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const j = pm.response.json();",
+              "  pm.test('returned profile does NOT contain user1 fields', () => {",
+              "    pm.expect(j.name).to.not.eql(pm.collectionVariables.get('u1_name'));",
+              "    pm.expect(j.surname).to.not.eql(pm.collectionVariables.get('u1_surname'));",
+              "    pm.expect(j.city).to.not.eql(pm.collectionVariables.get('u1_city'));",
+              "    pm.expect(j.bio).to.not.eql(pm.collectionVariables.get('u1_bio'));",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "9b. user2 PUT /profile updates own profile only",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{u2_token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\":          \"{{u2_name}}\",\n  \"surname\":       \"{{u2_surname}}\",\n  \"date_of_birth\": \"1992-02-02T00:00:00Z\",\n  \"gender\":        \"FEMALE\",\n  \"interests\":     \"db,arch\",\n  \"city\":          \"{{u2_city}}\",\n  \"bio\":           \"{{u2_bio}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('profile of user2 contains user2 fields (not user1)', () => {",
+              "  pm.expect(j.name).to.eql(pm.collectionVariables.get('u2_name'));",
+              "  pm.expect(j.city).to.eql(pm.collectionVariables.get('u2_city'));",
+              "  pm.expect(j.name).to.not.eql(pm.collectionVariables.get('u1_name'));",
+              "});",
+              "if (j.profile_id) {",
+              "  pm.collectionVariables.set('u2_profile_id', j.profile_id);",
+              "  pm.test('user2 profile_id differs from user1 profile_id', () => {",
+              "    const u1id = pm.collectionVariables.get('u1_profile_id');",
+              "    if (u1id) pm.expect(String(j.profile_id)).to.not.eql(String(u1id));",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "9c. Re-login user1 and verify user1 profile was NOT modified by user2",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{u1_username}}\",\n  \"password\": \"{{u1_password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('u1_token', pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "9d. user1 GET /profile still has user1 data (untouched by user2)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{u1_token}}" }],
+        "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('user1 profile is intact', () => {",
+              "  pm.expect(j.name).to.eql(pm.collectionVariables.get('u1_name'));",
+              "  pm.expect(j.surname).to.eql(pm.collectionVariables.get('u1_surname'));",
+              "  pm.expect(j.city).to.eql(pm.collectionVariables.get('u1_city'));",
+              "  pm.expect(j.bio).to.eql(pm.collectionVariables.get('u1_bio'));",
+              "});",
+              "pm.test('user1 profile does NOT contain user2 fields', () => {",
+              "  pm.expect(j.name).to.not.eql(pm.collectionVariables.get('u2_name'));",
+              "  pm.expect(j.city).to.not.eql(pm.collectionVariables.get('u2_city'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

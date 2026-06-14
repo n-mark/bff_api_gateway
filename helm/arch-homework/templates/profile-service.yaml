@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: profile-service-config
+  namespace: {{ include "arch.namespace" . }}
+data:
+  DB_HOST: "postgres.{{ include "arch.namespace" . }}.svc.cluster.local"
+  DB_PORT: "5432"
+  DB_NAME: {{ .Values.postgres.profileDB | quote }}
+  SERVER_ADDR: ":{{ .Values.profile.port }}"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: profile-service-secret
+  namespace: {{ include "arch.namespace" . }}
+type: Opaque
+stringData:
+  DB_USER: {{ .Values.postgres.user | quote }}
+  DB_PASSWORD: {{ .Values.postgres.password | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profile-service
+  namespace: {{ include "arch.namespace" . }}
+  labels:
+    app: profile-service
+spec:
+  replicas: {{ .Values.profile.replicas }}
+  selector:
+    matchLabels:
+      app: profile-service
+  template:
+    metadata:
+      labels:
+        app: profile-service
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z postgres.{{ include "arch.namespace" . }}.svc.cluster.local 5432; do
+                echo "waiting for postgres..."; sleep 2;
+              done
+          resources:
+            requests: { cpu: "10m", memory: "16Mi" }
+            limits:   { cpu: "50m", memory: "32Mi" }
+      containers:
+        - name: profile-service
+          image: "{{ .Values.image.profile.repository }}:{{ .Values.image.profile.tag }}"
+          imagePullPolicy: {{ .Values.image.profile.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.profile.port }}
+          envFrom:
+            - configMapRef:
+                name: profile-service-config
+            - secretRef:
+                name: profile-service-secret
+          resources:
+{{ toYaml .Values.profile.resources | indent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: profile-service
+  namespace: {{ include "arch.namespace" . }}
+spec:
+  selector:
+    app: profile-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: {{ .Values.profile.port }}
+      protocol: TCP

@@ -1,0 +1,35 @@
+✅ {{ .Chart.Name }} успешно задеплоен!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Релиз:      {{ .Release.Name }}
+  Неймспейс:  {{ .Release.Namespace }}
+  Версия:     {{ .Chart.AppVersion }}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🌐 Сервис доступен по адресу:
+  http://{{ .Values.ingress.host }}
+
+📋 Доступные эндпоинты:
+  GET    /health        — healthcheck
+  POST   /user          — создать пользователя
+  GET    /user/{id}     — получить по ID
+  PUT    /user/{id}     — обновить по ID
+  DELETE /user/{id}     — удалить по ID
+
+🗄  PostgreSQL:
+  Хост:         {{ include "user-service.postgresHost" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.config.dbPort }}
+  База:         {{ .Values.postgresql.auth.database }}
+  Пользователь: {{ .Values.postgresql.auth.username }}
+
+🔍 Проверить состояние подов:
+  kubectl get pods -n {{ .Release.Namespace }}
+
+📜 Посмотреть логи приложения:
+  kubectl logs -l app.kubernetes.io/name={{ include "user-service.name" . }} -n {{ .Release.Namespace }} --tail=50
+
+🔄 Обновить релиз:
+  helm upgrade {{ .Release.Name }} ./helm/user-service -n {{ .Release.Namespace }}
+
+🗑  Удалить релиз:
+  helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
+  kubectl delete pvc -l app.kubernetes.io/name=postgresql -n {{ .Release.Namespace }}

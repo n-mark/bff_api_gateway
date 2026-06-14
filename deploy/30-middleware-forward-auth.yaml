@@ -1,0 +1,15 @@
+# Traefik ForwardAuth middleware.
+# Before letting the request reach profile-service, Traefik calls
+# auth-service /validate. On 2xx the request proceeds and the
+# X-User-Id header from the auth response is forwarded downstream.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: forward-auth
+  namespace: arch-hw
+spec:
+  forwardAuth:
+    address: http://auth-service.arch-hw.svc.cluster.local/validate
+    trustForwardHeader: true
+    authResponseHeaders:
+      - X-User-Id

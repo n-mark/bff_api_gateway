@@ -1,0 +1,26 @@
+# One host arch.homework, path-based routing.
+#   /register, /login -> auth-service (public)
+#   /profile          -> profile-service (protected by forward-auth middleware)
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: arch-homework
+  namespace: arch-hw
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`arch.homework`) && (PathPrefix(`/register`) || PathPrefix(`/login`) || PathPrefix(`/auth`))
+      kind: Rule
+      services:
+        - name: auth-service
+          port: 80
+
+    - match: Host(`arch.homework`) && PathPrefix(`/profile`)
+      kind: Rule
+      services:
+        - name: profile-service
+          port: 80
+      middlewares:
+        - name: forward-auth
+          namespace: arch-hw

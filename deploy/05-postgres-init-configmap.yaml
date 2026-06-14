@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: arch-hw
+data:
+  001-create-databases.sql: |
+    -- One Postgres instance, two logical databases.
+    -- The default POSTGRES_DB ('usersdb') is created by the official image,
+    -- so here we only add the second database for profile-service.
+    CREATE DATABASE profiledb;
+
+  002-users-schema.sql: |
+    \connect usersdb
+    CREATE TABLE IF NOT EXISTS users (
+      id            SERIAL PRIMARY KEY,
+      username      VARCHAR(255) NOT NULL UNIQUE,
+      password_hash VARCHAR(255) NOT NULL DEFAULT '',
+      email         VARCHAR(255) NOT NULL DEFAULT '',
+      phone         VARCHAR(50)  NOT NULL DEFAULT '',
+      created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+    CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+  003-profile-schema.sql: |
+    \connect profiledb
+    CREATE TABLE IF NOT EXISTS profile (
+      profile_id    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      userid        bigint NOT NULL,
+      name          varchar(255),
+      surname       varchar(255),
+      date_of_birth timestamp,
+      gender        varchar(20),
+      city          varchar(255),
+      bio           text,
+      interests     text,
+      CONSTRAINT uq_user UNIQUE (userid)
+    );

@@ -1,0 +1,88 @@
+replicaCount: 2
+
+image:
+  repository: mblkuta/user-service
+  tag: latest
+  pullPolicy: Always
+
+service:
+  portName: http
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+ingress:
+  enabled: true
+  className: nginx
+  host: arch.homework
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+
+servicemonitor:
+  enabled: true
+  port: http
+  path: /metrics
+  interval: 15s
+
+# PostgreSQL dependency (Bitnami)
+# Имя сервиса внутри кластера будет: <release>-postgresql
+postgresql:
+  enabled: true
+  auth:
+    username: postgres
+    password: password
+    database: usersdb
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  primary:
+    persistence:
+      enabled: true
+      size: 1Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        cpu: 2000m
+        memory: 1Gi
+
+# Application configuration (stored in ConfigMap / env)
+# dbHost оставьте пустым — тогда он вычисляется автоматически
+# как "<release>-postgresql" (имя сервиса Bitnami-зависимости).
+# Переопределяйте только при использовании внешней БД.
+config:
+  dbHost: ""
+  dbPort: "5432"
+  appPort: ":8000"
+  dbMaxRetries: "30"
+  dbRetryInterval: "3"
+
+# JWT settings. Для production переопределите secret через --set jwt.secret=...
+jwt:
+  secret: "change-me-in-prod-please"
+
+# Migration job settings
+migration:
+  enabled: true
+  ttlSecondsAfterFinished: 120
+  backoffLimit: 3
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+probes:
+  liveness:
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    failureThreshold: 6
+  readiness:
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    failureThreshold: 3
